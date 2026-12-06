@@ -145,6 +145,12 @@ button{border-style:dashed}button.main{border-style:solid}.note{border-style:das
 #nav button.main{background:var(--orange);color:#fff}
 #bgm-btn,#wx-btn{border:2px solid var(--ink);box-shadow:0 3px 0 var(--ink)}
 #bgm-btn.on{border-color:var(--ink)}
+/* ===== 氛围灯开关（右上角） ===== */
+#lamp-btn{position:absolute;right:110px;top:14px;z-index:6;width:40px;height:40px;border-radius:50%;font-size:18px;padding:0;display:flex;align-items:center;justify-content:center;background:#fffdf9e8;border:2px solid var(--ink);box-shadow:0 3px 0 var(--ink)}
+#lamp-btn.on{border-color:var(--orange);background:#fff1de}
+#lamp-btn:disabled{opacity:.55}
+#lamp-tip{position:absolute;right:14px;top:60px;z-index:7;max-width:min(250px,calc(100vw - 28px));box-sizing:border-box;padding:9px 12px;border:2px solid var(--ink);border-radius:14px;box-shadow:0 3px 0 var(--ink);background:var(--white);font-size:12px;line-height:1.55;white-space:pre-line}
+@media (max-width:560px){#lamp-btn{right:88px;top:8px;width:34px;height:34px;font-size:15px}#lamp-tip{right:8px;top:48px}}
 #wx-pop{border:2px solid var(--ink);box-shadow:0 5px 0 var(--ink),0 12px 28px #23405f33;border-radius:20px}
 #wx-pop button{border:2px solid var(--ink);border-style:solid;box-shadow:0 2px 0 var(--ink);background:#fff;color:var(--ink)}
 #wx-pop button.on{background:var(--blue);color:#fff}
@@ -160,6 +166,8 @@ button{border-style:dashed}button.main{border-style:solid}.note{border-style:das
 <nav id="nav"></nav>
 <button id="bgm-btn" type="button" title="背景音乐">🎵</button>
 <button id="wx-btn" type="button" title="窗外天气">🌇</button>
+<button id="lamp-btn" type="button" title="氛围灯：关（点击开启）">💡</button>
+<div id="lamp-tip" hidden></div>
 <div id="wx-pop" hidden></div>
 <div id="toast" hidden></div>
 <section id="sheet" hidden><div class="top"><h2 id="stitle"></h2><button id="close">关闭</button></div><div id="sbody"></div></section>
@@ -391,8 +399,19 @@ function mail(){
     const data=c.toDataURL('image/jpeg',.82);
     const rec={img:data,text:t.value,name:nm.value||'匿名粉丝',uid:myId,at:Date.now()};
     saveCard(rec).then(()=>{changed();toast('明信片已投进信筒，可以在「看明信片」里找到 ✉',3200)}).catch(()=>toast(failMsg,4000));
-    const r=c.getBoundingClientRect(),fly=el('canvas',{width:600,height:420});fly.getContext('2d').drawImage(c,0,0);fly.style.cssText='position:fixed;left:'+r.left+'px;top:'+r.top+'px;width:'+r.width+'px;z-index:9;pointer-events:none;border-radius:10px';document.body.append(fly);closeSheet();
-    fly.animate([{transform:'none',opacity:1},{transform:'translate('+(innerWidth*.12-r.left)+'px,'+(innerHeight*.45-r.top)+'px) scale(.1) rotate(-14deg)',opacity:.9}],{duration:900,easing:'ease-in',fill:'both'}).onfinish=()=>{fly.remove();beep(784,.3)};
+    const r=c.getBoundingClientRect(),fly=el('canvas',{width:600,height:420});fly.getContext('2d').drawImage(c,0,0);fly.style.cssText='position:fixed;left:'+r.left+'px;top:'+r.top+'px;width:'+r.width+'px;z-index:9;pointer-events:none;border-radius:10px;transform-origin:center center';document.body.append(fly);
+    /* 取信箱投信口真实屏幕坐标；拿不到则退回旧的左侧坐标 */
+    const P=(window.__mailSlotScreen?window.__mailSlotScreen():null)||{x:innerWidth*.12,y:innerHeight*.45};
+    closeSheet();
+    /* 起点中心 -> 投信口，沿抛物线飞入：先上抛再落下 */
+    const sx=r.left+r.width/2,sy=r.top+r.height/2,ex=P.x-sx,ey=P.y-sy;
+    const arc=Math.max(90,Math.min(230,Math.abs(ex)*.32+80));
+    const mx=ex*.5,my=ey*.5-arc;
+    fly.animate([
+      {transform:'translate(0px,0px) scale(1) rotate(0deg)',opacity:1,offset:0},
+      {transform:'translate('+mx+'px,'+my+'px) scale(.72) rotate(-22deg)',opacity:1,offset:.5},
+      {transform:'translate('+ex+'px,'+ey+'px) scale(.06) rotate(-48deg)',opacity:.85,offset:1}
+    ],{duration:1150,easing:'cubic-bezier(.35,.1,.65,1)',fill:'both'}).onfinish=()=>{fly.remove();beep(784,.3);setTimeout(()=>beep(1046,.18),90)};
    },'main'),
    btn('看明信片',()=>showCards())
   ));draw();
@@ -594,7 +613,7 @@ function sketch(){
   bodyWrap);
  openName='sketch';mode('draw');
 }
-const acts={cake:['蛋糕',cake],dessert:['甜品台',dessert],type:['打字机',()=>typewriter()],sketch:['画本',()=>sketch()],board:['留言墙',board],bear:['礼物盒熊',wish],cat:['Cookie',cat],photo:['相册',album],mail:['信箱',mail],music:['工作台音乐',music],camera:['照相机',shoot]};
+const acts={cake:['蛋糕',cake],dessert:['甜品台',dessert],type:['打字机',()=>typewriter()],sketch:['画本',()=>sketch()],board:['留言墙',board],bear:['礼物盒熊',wish],cat:['Cookie',cat],photo:['相册',album],mail:['信箱',mail],music:['工作台音乐',music],camera:['照相机',shoot],lamp:['氛围灯',()=>window.lampManual&&window.lampManual()]};
 for(const k in acts)$('#nav').append(btn(acts[k][0],()=>acts[k][1](),k==='cake'?'main':''));
 
 /* ============ 窗外：时间 + 天气（2D 绘制，窗景和房间外背景共用） ============ */
@@ -821,10 +840,47 @@ const flat=(w,h,t,x,y,z,p)=>{const m=add(new T.PlaneGeometry(w,h),new T.MeshBasi
 function text(g,s,x,y,size,c){g.fillStyle=c;g.font=`bold ${size}px "Xiaolai","XiaolaiBase","PingFang SC","Noto Sans SC",sans-serif`;g.textAlign='center';g.fillText(s,x,y)}
 const BLUE=0x6fa8dc,PALE=0xcfe6f8,WHITE=0xfffaf2,ORANGE=0xf59a4e,WOOD=0xe8c9a0,DARK=0x34465c;
 /* 房间 */
-for(let i=0;i<8;i++)for(let j=0;j<8;j++)box(1,.2,1,(i+j)%2?0xaed3f0:WHITE,i-3.5,-.1,j-3.5);
+/* 地板：蓝白格子位置/颜色不变，去掉砖内白色方框，只留极淡纹理与微弱光泽 */
+box(8.4,.2,8.4,0xa8c2d8,0,-.105,0);   /* 填缝底板，缝隙露出略暗的勾缝色 */
+box(8.62,.12,8.62,0xeef4fa,0,-.26,0);  /* 地板侧边：一圈干净的底座 */
+const tileTopTex=tex(128,128,(g,w,h)=>{
+  g.clearRect(0,0,w,h);
+  g.fillStyle='rgba(255,255,255,.10)';g.fillRect(10,10,w-20,2);  /* 只在砖面上沿留一点反光，不再画白色方框 */
+  for(let i=0;i<1800;i++){g.fillStyle=i%2?'rgba(255,255,255,.09)':'rgba(90,125,160,.06)';g.fillRect(Math.random()*w,Math.random()*h,1,1)} /* 淡纹理 */
+});
+const tileTopMat=new T.MeshPhongMaterial({map:tileTopTex.t,transparent:true,depthWrite:false,shininess:70,specular:0x44586e});
+const tileMat=c=>new T.MeshPhongMaterial({color:c,shininess:44,specular:0x556677});   /* 微弱光泽 */
+for(let i=0;i<8;i++)for(let j=0;j<8;j++){
+  const cc=(i+j)%2?0xaed3f0:WHITE;
+  add(new T.BoxGeometry(.975,.2,.975),tileMat(cc),i-3.5,-.1,j-3.5);
+  const tp=add(new T.PlaneGeometry(.975,.975),tileTopMat,i-3.5,.002,j-3.5);
+  tp.rotation.x=-Math.PI/2;tp.userData.ns=1;tp.raycast=()=>{};
+}
 box(8.3,5,.2,PALE,-.15,2.5,-4.1);box(.2,5,8.1,0xbcdcf5,-4.1,2.5,-.05);
-box(7.8,.1,.06,WHITE,0,.06,-3.97);box(.06,.1,7.8,WHITE,-3.97,.06,0);
-box(5,.04,3.4,0xffd9b3,.2,.02,.5);
+/* 踢脚线：更厚主体 + 顶边 + 底脚 */
+box(7.8,.24,.09,0xf6f2ea,0,.12,-3.96);          /* 后墙主体 */
+box(7.8,.035,.115,0xffffff,0,.25,-3.95);         /* 顶边 */
+box(7.8,.05,.1,0xd8cdbb,0,.025,-3.95);           /* 底脚 */
+box(.09,.24,7.8,0xf6f2ea,-3.96,.12,0);          /* 左墙主体 */
+box(.115,.035,7.8,0xffffff,-3.95,.25,0);         /* 顶边 */
+box(.1,.05,7.8,0xd8cdbb,-3.95,.025,0);           /* 底脚 */
+/* 墙顶压边 */
+box(8.4,.1,.12,0xf6f2ea,-.15,4.97,-4.03);
+box(.12,.1,8.2,0xf6f2ea,-4.03,4.97,-.05);
+/* 橙色大地毯：颜色不变，只加绒毛质感 */
+{
+ const ft=tex(256,256,(g,w,h)=>{
+  g.clearRect(0,0,w,h);
+  for(let i=0;i<9000;i++){const x=Math.random()*w,y=Math.random()*h,len=3+Math.random()*6,a=Math.random()*.7-.35;
+   g.strokeStyle=['rgba(255,246,225,.38)','rgba(214,170,120,.24)','rgba(255,255,255,.18)'][i%3];
+   g.lineWidth=1;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.sin(a)*len,y-len);g.stroke()}
+ });
+ ft.t.wrapS=ft.t.wrapT=T.RepeatWrapping;ft.t.repeat.set(6,4);
+ const fg=new T.Group();fg.position.set(.2,0,.5);S.add(fg);
+ box(5,.04,3.4,0xffd9b3,0,.02,0,fg);
+ const fuzz=add(new T.PlaneGeometry(5,3.4),new T.MeshLambertMaterial({map:ft.t,transparent:true,depthWrite:false}),0,.041,0,fg);
+ fuzz.rotation.x=-Math.PI/2;fuzz.raycast=()=>{};fuzz.userData.ns=1;
+}
 const cloudSets=[[[0,0,0,.34],[-.4,-.05,.05,.26],[.4,-.06,0,.28],[-.15,.2,0,.25],[.2,.22,.05,.23],[0,-.12,.1,.22],[-.65,-.12,0,.17],[.66,-.12,0,.17]],[[0,0,0,.3],[-.34,-.04,.04,.24],[.36,-.03,0,.26],[.02,.24,0,.22],[.62,-.1,0,.16],[-.58,-.1,0,.15]]];
 const cloudG=cloudSets.map(B=>{const pos=[],nor=[],col=[],ind=[];let off=0;
   for(const[bx,by,bz,r]of B){const g=new T.SphereGeometry(r,26,16),P=g.attributes.position,N=g.attributes.normal;
@@ -843,18 +899,46 @@ for(let i=0;i<17;i++){const x=-3.7+i*.46,y=4.65-Math.sin((i%8.5)/8.5*Math.PI)*.2
 /* 夕阳窗 */
 const sunset=tex(400,320,(g,w,h)=>{const m=IM[7];if(m.complete&&m.naturalWidth)cover(g,m,w,h);else{g.fillStyle='#ff9d5c';g.fillRect(0,0,w,h)}
 [[80,60,1],[300,45,.8]].forEach(([x,y,k])=>{for(let i=0;i<7;i++){const rx=x+Math.sin(i*2.1)*30*k,ry=y+Math.cos(i*1.7)*8*k,r=(14+i%3*5)*k,c=g.createRadialGradient(rx,ry,1,rx,ry,r);c.addColorStop(0,'#ffffffcc');c.addColorStop(1,'#ffffff00');g.fillStyle=c;g.beginPath();g.arc(rx,ry,r,0,7);g.fill()}});
-g.strokeStyle='#ffffffaa';g.lineWidth=3;g.beginPath();g.moveTo(40,120);g.quadraticCurveTo(100,112,150,92);g.stroke();paperPlane(g,172,88,44,'#ffffff',-.28)});IM[7].addEventListener('load',()=>sunset.redraw());
+});IM[7].addEventListener('load',()=>sunset.redraw());
 box(3,2.45,.08,WHITE,2.1,2.85,-3.98);(window.__win=flat(2.8,2.25,sunset,2.1,2.85,-3.93));box(.07,2.25,.04,WHITE,2.1,2.85,-3.91);
-/* 留言墙 */
+/* 留言墙：橘色木质边框 + 图钉钉在软木板上的纸条 */
+const woodTex=tex(512,256,(g,w,h)=>{
+  g.fillStyle='#f0933f';g.fillRect(0,0,w,h);   /* 橘色底色，保留木纹纹理 */
+  for(let i=0;i<130;i++){const y=Math.random()*h,a=.05+Math.random()*.12;
+    g.strokeStyle=i%3?'rgba(150,72,20,'+a+')':'rgba(255,214,160,'+(a*.9)+')';
+    g.lineWidth=.6+Math.random()*1.8;g.beginPath();g.moveTo(0,y);
+    for(let x=0;x<=w;x+=24)g.lineTo(x,y+Math.sin(x*.018+i)*2.4);g.stroke()}
+});
+const woodMat=new T.MeshPhongMaterial({map:woodTex.t,shininess:16,specular:0x3a2a1c});
 const bg=group('board',-1.55,2.8,-3.95);
-const bt=tex(600,500,(g,w,h)=>{g.fillStyle='#e9c9a2';g.fillRect(0,0,w,h);text(g,'留言墙',300,62,46,'#24415f');notes.slice(0,50).forEach((n,i)=>{const x=22+(i%8)*71,y=90+(i/8|0)*57;g.fillStyle=['#fff','#bfe0f7','#ffd0a6'][i%3];g.fillRect(x,y,60,46);paperPlane(g,x+30,y+24,24,'#3f7fc4',-.45)});if(!notes.length)text(g,'第一架纸飞机在等你',300,270,32,'#6b4d35')});
-box(2.75,2.35,.08,ORANGE,0,0,0,bg);flat(2.55,2.13,bt,0,0,.05,bg);paintBoard=()=>bt.redraw();
+const bt=tex(600,500,(g,w,h)=>{
+  g.fillStyle='#c99a6e';g.fillRect(0,0,w,h);   /* 软木板面 */
+  for(let i=0;i<1100;i++){g.fillStyle=i%2?'rgba(255,233,203,.13)':'rgba(100,66,40,.09)';g.fillRect(Math.random()*w,Math.random()*h,2+Math.random()*4,1+Math.random()*3)}
+  text(g,'留言墙',300,62,46,'#3a2718');
+  const pin=(x,y,c)=>{g.fillStyle='rgba(50,30,15,.28)';g.beginPath();g.arc(x+1.5,y+2.5,5.5,0,7);g.fill();g.fillStyle=c;g.beginPath();g.arc(x,y,4.6,0,7);g.fill();g.fillStyle='rgba(255,255,255,.8)';g.beginPath();g.arc(x-1.4,y-1.5,1.4,0,7);g.fill()};
+  notes.slice(0,50).forEach((n,i)=>{
+    const x=22+(i%8)*71,y=90+(i/8|0)*57;
+    g.save();g.translate(x+30,y+23);g.rotate(((i%5)-2)*.012);
+    g.fillStyle='rgba(60,35,20,.20)';g.fillRect(-27,-19,60,46);
+    g.fillStyle=['#fff','#bfe0f7','#ffd0a6'][i%3];g.fillRect(-30,-23,60,46);
+    paperPlane(g,0,2,24,'#3f7fc4',-.45);
+    pin(0,-17,i%2?'#d94b4b':'#4b86d9');
+    g.restore();
+  });
+  if(!notes.length)text(g,'第一架纸飞机在等你',300,270,32,'#5a3c25')
+});
+box(2.75,2.35,.08,woodMat,0,0,0,bg);
+box(2.79,.14,.12,woodMat,0,1.14,.01,bg);box(2.79,.14,.12,woodMat,0,-1.14,.01,bg);
+box(.13,2.28,.12,woodMat,-1.34,0,.01,bg);box(.13,2.28,.12,woodMat,1.34,0,.01,bg);
+flat(2.55,2.13,bt,0,0,.05,bg);paintBoard=()=>bt.redraw();
 function table(g,w,d,h,c){box(w,.14,d,c,0,h,0,g);for(const x of[-1,1])for(const z of[-1,1])cyl(.06,.05,h,WHITE,x*(w/2-.12),h/2,z*(d/2-.12),g)}
 /* 打字机：橘色便携款 + 弧形键帽 + 滚筒纸张；桌面两侧本子留出间距 */
-const ty=group('type',-.45,0,-3.15);table(ty,2.8,.95,1.05,WOOD);box(2.6,.04,.04,WOOD,0,.35,.38,ty);box(2.6,.04,.04,WOOD,0,.35,-.38,ty);
+const ty=group('type',-.85,0,-3.15);table(ty,2.8,.95,1.05,WOOD);box(2.6,.04,.04,WOOD,0,.35,.38,ty);box(2.6,.04,.04,WOOD,0,.35,-.38,ty);
 const OLDORANGE=0xd8372b;
 {/* 笔记本（开页 + 金属活页环） */
  const nb=new T.Group();nb.position.set(.96,1.13,.06);nb.rotation.y=.15;nb.scale.setScalar(.74);nb.userData.act='sketch';ty.add(nb);
+ /* 透明点击代理：贴合笔记本体积，任何角度都能点到；不显示、不投影，也不抢旁边物体 */
+ add(new T.BoxGeometry(.9,.18,.58),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),0,.07,0,nb);
  box(.4,.02,.54,OLDORANGE,-.21,.01,0,nb);box(.4,.02,.54,OLDORANGE,.21,.01,0,nb);box(.03,.02,.54,ORANGE,0,.01,0,nb);
  box(.34,.03,.47,WHITE,-.2,.035,0,nb);box(.34,.03,.47,WHITE,.2,.035,0,nb);
  for(const z of[-.17,0,.17])add(new T.TorusGeometry(.03,.007,6,14),0xc7ced8,0,.07,z,nb).rotation.y=Math.PI/2;
@@ -888,6 +972,25 @@ const OLDORANGE=0xd8372b;
  let hit3=0;press=()=>{const k=tk[hit3=(hit3+9)%tk.length],by=ky[hit3];k.position.y=by-.03;setTimeout(()=>k.position.y=by,110)};
  paintPaper=()=>{pp.redraw();sheet3.position.x=.07-Math.min(draft.split('\n').pop().length%18,18)*.008};
 }
+
+/* 落地氛围灯：默认关闭，右上角开关 + 麦克风语音换色 */
+const lamp=group('lamp',1.0,0,-3.05);
+cyl(.26,.3,.06,0x3a424c,0,.03,0,lamp);                       /* 底座 */
+cyl(.035,.035,2.25,0x222a35,0,1.15,0,lamp,10);                    /* 灯杆 */
+cyl(.02,.02,2.2,0x9aa3ad,.06,1.15,0,lamp,8);                   /* 灯杆高光 */
+const shadeMat=new T.MeshLambertMaterial({color:0xd8dee6,side:T.DoubleSide});
+add(new T.CylinderGeometry(.2,.42,.42,28,1,true),shadeMat,0,2.3,0,lamp);  /* 灯罩（下宽上窄） */
+const bulbMat=new T.MeshBasicMaterial({color:0x6b6459});
+ball(.12,bulbMat,0,2.22,0,lamp);                              /* 灯泡 */
+cyl(.21,.21,.05,0xd8dee6,0,2.51,0,lamp);                     /* 灯罩顶盖 */
+cyl(.08,.08,.05,0x3a424c,0,.07,0,lamp);                      /* 底座旋钮 */
+const lampLight=new T.PointLight(0xffd9a8,0,6,1.6);lampLight.position.set(0,2.16,0);lamp.add(lampLight);
+/* 可见光晕：颜色随灯光变，开灯时淡入，关灯时淡出 */
+const lampGlowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),q=g.createRadialGradient(64,64,0,64,64,64);q.addColorStop(0,'rgba(255,255,255,.85)');q.addColorStop(.35,'rgba(255,255,255,.32)');q.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=q;g.fillRect(0,0,128,128);return new T.CanvasTexture(c)})();
+const lampGlow=new T.Sprite(new T.SpriteMaterial({map:lampGlowTex,color:0xffd9a8,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false}));
+lampGlow.position.set(0,2.22,0);lampGlow.scale.set(4.4,4.4,1);lampGlow.raycast=()=>{};lamp.add(lampGlow);
+lamp.userData.ns=1;lamp.traverse(o=>{if(o.isMesh)o.userData.ns=1});
+
 /* 作曲台 */
 const mu=group('music',2.6,0,-3.2);box(2.2,.14,1,WHITE,0,1.05,0,mu);box(.14,1,.9,BLUE,-1,.5,0,mu);box(.14,1,.9,BLUE,1,.5,0,mu);
 const scr=tex(320,200,g=>{g.fillStyle='#eaf2fa';g.fillRect(0,0,320,200);
@@ -921,17 +1024,32 @@ let wantShot=null;snap=cb=>wantShot=cb;
 const ph=group('photo',-3.94,3.38,-.5);ph.rotation.y=Math.PI/2;ph.scale.setScalar(.8);
 [[-1.5,.7,.8,1],[0,.95,.9,.7],[1.5,.6,.75,.95],[-.8,-.75,1,.7],[.9,-.7,.85,.85]].forEach((a,i)=>{box(a[2]+.12,a[3]+.12,.06,i%2?ORANGE:WHITE,a[0],a[1],0,ph);{const W=[2,1,4,0,6][i],t=tex(Math.round(a[2]*240),Math.round(a[3]*240),(g,w,h)=>{g.fillStyle='#fff';g.fillRect(0,0,w,h);if(IM[W].complete&&IM[W].naturalWidth)cover(g,IM[W],w,h)});IM[W].addEventListener('load',()=>t.redraw());flat(a[2],a[3],t,a[0],a[1],.04,ph)}});
 /* 唱片时钟 1:01 */
-const ck2=tex(256,256,g=>{g.clearRect(0,0,256,256);g.fillStyle='#ffffff55';g.beginPath();g.arc(128,128,124,0,7);g.fill();g.strokeStyle='#ffffffaa';g.lineWidth=3;g.stroke();g.fillStyle='#2a63b8';g.beginPath();g.arc(128,128,92,0,7);g.fill();g.strokeStyle='#ffffff22';g.lineWidth=1.5;for(let r=30;r<92;r+=6){g.beginPath();g.arc(128,128,r,0,7);g.stroke()}
-g.fillStyle='#46c9b4';g.beginPath();g.arc(128,128,30,0,7);g.fill();text(g,'0101',128,134,16,'#124');g.fillStyle='#333';
+const ck2=tex(256,256,g=>{g.clearRect(0,0,256,256);g.fillStyle='#ffffff55';g.beginPath();g.arc(128,128,124,0,7);g.fill();g.strokeStyle='#ffffffaa';g.lineWidth=3;g.stroke();g.fillStyle='#5f7aa2';g.beginPath();g.arc(128,128,92,0,7);g.fill();g.strokeStyle='#ffffff22';g.lineWidth=1.5;for(let r=30;r<92;r+=6){g.beginPath();g.arc(128,128,r,0,7);g.stroke()}
+g.fillStyle='#7fafa7';g.beginPath();g.arc(128,128,30,0,7);g.fill();text(g,'0101',128,134,16,'#124');g.fillStyle='#333';
 for(let i=0;i<12;i++){const a=i*Math.PI/6;g.save();g.translate(128+Math.sin(a)*112,128-Math.cos(a)*112);g.rotate(a);g.beginPath();if(i%3===0){g.moveTo(-6,-5);g.lineTo(6,-5);g.lineTo(0,6)}else{g.moveTo(-1.5,-6);g.lineTo(1.5,-6);g.lineTo(1.5,6);g.lineTo(-1.5,6)}g.fill();g.restore()}
 g.strokeStyle='#f4f1ea';g.lineCap='round';g.lineWidth=7;g.beginPath();g.moveTo(128,128);g.lineTo(128+Math.sin(.53)*52,128-Math.cos(.53)*52);g.stroke();g.lineWidth=5;g.beginPath();g.moveTo(128,128);g.lineTo(128+Math.sin(.105)*100,128-Math.cos(.105)*100);g.stroke()});
 add(new T.CircleGeometry(.45,48),new T.MeshBasicMaterial({map:ck2.t,transparent:true}),-3.93,3.78,-2.8).rotation.y=Math.PI/2;
+/* 圆角盒：沙发各部件用圆角几何体，边缘和连接处更柔和；axis 指定挤出方向 */
+const roundBox=(w,h,d,r,c,x,y,z,p,axis='y')=>{
+  const b=Math.min(.04,r/2,h/3,d/3,w/3);
+  const W=(axis==='x'?d:w)-2*b,H=(axis==='y'?d:h)-2*b,dep=(axis==='y'?h:axis==='x'?w:d)-2*b;
+  const k=Math.min(r-b,W/2-.01,H/2-.01),s=new T.Shape();
+  s.moveTo(-W/2+k,-H/2);s.lineTo(W/2-k,-H/2);s.quadraticCurveTo(W/2,-H/2,W/2,-H/2+k);
+  s.lineTo(W/2,H/2-k);s.quadraticCurveTo(W/2,H/2,W/2-k,H/2);
+  s.lineTo(-W/2+k,H/2);s.quadraticCurveTo(-W/2,H/2,-W/2,H/2-k);
+  s.lineTo(-W/2,-H/2+k);s.quadraticCurveTo(-W/2,-H/2,-W/2+k,-H/2);
+  const g=new T.ExtrudeGeometry(s,{depth:dep,bevelEnabled:true,bevelThickness:b,bevelSize:b,bevelSegments:3,steps:1,curveSegments:8});
+  if(axis==='y'){g.rotateX(-Math.PI/2);g.translate(0,-dep/2,0)}
+  else if(axis==='x'){g.rotateY(Math.PI/2);g.translate(-dep/2,0,0)}
+  else g.translate(0,0,-dep/2);
+  return add(g,c,x,y,z,p);
+};
 /* 沙发 */
 const so=new T.Group();so.position.set(-3.25,0,-.4);S.add(so);const CR=0xf3a259,GD=0xd9b46a;
 box(.9,.3,2.4,WOOD,.05,.33,0,so);
 for(const z of[-1.1,1.1]){cyl(.045,.08,.34,WOOD,.36,.17,z,so,12).rotation.z=-.3;cyl(.045,.08,.34,WOOD,-.3,.17,z,so,12).rotation.z=.3}
-box(.34,.85,2.5,CR,-.5,.88,0,so);cyl(.2,.2,2.5,CR,-.5,1.32,0,so,24).rotation.x=Math.PI/2;
-for(const z of[-1.25,1.25]){box(.95,.5,.26,CR,-.02,.62,z,so);const a=cyl(.19,.19,1.0,CR,-.02,.92,z*1.01,so,24);a.rotation.z=Math.PI/2;cyl(.19,.19,.05,CR,.5,.92,z*1.01,so,24).rotation.z=Math.PI/2;add(new T.TorusGeometry(.17,.015,6,20),GD,.53,.92,z*1.01,so).rotation.y=Math.PI/2}
+roundBox(.34,.85,2.5,.13,CR,-.5,.88,0,so,'x');cyl(.2,.2,2.5,CR,-.5,1.32,0,so,24).rotation.x=Math.PI/2;
+for(const z of[-1.25,1.25]){roundBox(.95,.5,.26,.12,CR,-.02,.62,z,so,'z');const a=cyl(.19,.19,1.0,CR,-.02,.92,z*1.01,so,24);a.rotation.z=Math.PI/2;cyl(.19,.19,.05,CR,.5,.92,z*1.01,so,24).rotation.z=Math.PI/2;add(new T.TorusGeometry(.17,.015,6,20),GD,.53,.92,z*1.01,so).rotation.y=Math.PI/2}
 for(let j=0;j<3;j++)for(let i=0;i<6-(j%2);i++)ball(.026,GD,-.335,.66+j*.2,-1+i*.4+(j%2)*.2,so);
 /* 靠枕：圆角矩形，宽面平行紧靠沙发靠背，边缘圆润 */
 {const pillow=(w,h,d,c,z0)=>{const r=.13,ps=new T.Shape();
@@ -943,7 +1061,10 @@ for(let j=0;j<3;j++)for(let i=0;i<6-(j%2);i++)ball(.026,GD,-.335,.66+j*.2,-1+i*.
   geo.translate(0,0,-d/2);const m=add(geo,c,-.25,.9,z0,so);m.rotation.y=Math.PI/2;return m};
  for(const[z,c]of[[-.78,0x6fa8dc],[.78,0xfffaf2]]){pillow(.6,.5,.13,0xffffffcc,z-.015);pillow(.56,.48,.17,c,z+.015)}}
 
-box(1.02,.14,2.34,0xffb56a,.12,.55,0,so)
+roundBox(1.02,.14,2.34,.13,0xffb56a,.12,.55,0,so,'y');
+/* 坐垫与靠背、扶手的交界加细圆弧过渡，避免出现硬直角 */
+cyl(.075,.075,2.22,0xffb56a,-.34,.55,0,so,20).rotation.x=Math.PI/2;
+for(const z of[-1.12,1.12])cyl(.07,.07,.92,0xffb56a,.12,.55,z,so,20).rotation.z=Math.PI/2;
 /* 信箱 */
 const ml=group('mail',-3.1,0,-2.7);ml.scale.setScalar(1.38);ml.rotation.y=.45;cyl(.36,.36,1.5,BLUE,0,.85,0,ml);cyl(.46,.46,.16,WHITE,0,1.67,0,ml);ball(.38,BLUE,0,1.73,0,ml,1,.6,1);cyl(.45,.45,.14,DARK,0,.07,0,ml);const mailFront=new T.Group();mailFront.rotation.y=.17;ml.add(mailFront);
 const slot=box(.4,.07,.04,DARK,0,1.3,.39,mailFront);slot.castShadow=false;
@@ -978,7 +1099,7 @@ add(new T.LatheGeometry([[0,.2],[.2,.2],[.2,.4],[.23,.43],[.14,.47],[.1,.5],[.19
 for(let i=0;i<4;i++){const a=i*Math.PI/2+.7,v=(r,y)=>new T.Vector3(Math.cos(a)*r,y,Math.sin(a)*r);add(new T.TubeGeometry(new T.CatmullRomCurve3([v(.14,.35),v(.38,.28),v(.58,.07),v(.82,.07)]),20,.065,8),WHITE,0,0,0,ck)}
 cyl(1.12,1.12,.1,WHITE,0,.98,0,ck,48);cyl(1.14,1.17,.14,0xbdd4ea,0,.97,0,ck,48);
 {const g=new T.CylinderGeometry(1.2,1.34,.95,96,14,true),P=g.attributes.position;for(let i=0;i<P.count;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i),a=Math.atan2(z,x),yn=(y+.475)/.95,f=1+(.05*Math.sin(a*16)+.02*Math.sin(a*7+1))*(1-yn);P.setXYZ(i,x*f,y-(1-yn)*Math.abs(Math.sin(a*8))*.07,z*f)}g.computeVertexNormals();
-add(g,new T.MeshPhongMaterial({color:0xcfe3f6,specular:0xffffff,shininess:110,side:T.DoubleSide}),0,.55,0,ck);add(new T.CircleGeometry(1.2,64),new T.MeshPhongMaterial({color:0xcfe3f6,specular:0xffffff,shininess:110}),0,1.032,0,ck).rotation.x=-Math.PI/2;add(new T.TorusGeometry(1.2,.022,8,80),ORANGE,0,1.03,0,ck).rotation.x=Math.PI/2}
+add(g,new T.MeshPhongMaterial({color:0xcfe3f6,specular:0xffffff,shininess:110,side:T.DoubleSide}),0,.55,0,ck);add(new T.CircleGeometry(1.2,64),new T.MeshPhongMaterial({color:0xcfe3f6,specular:0xffffff,shininess:110}),0,1.032,0,ck).rotation.x=-Math.PI/2;add(new T.TorusGeometry(1.2,.022,8,80),0xdce9f7,0,1.03,0,ck).rotation.x=Math.PI/2}
 /* 桌沿 5 只碟子，与外围 5 把椅子同方位一一对应；半径内收避开蛋糕、不越桌沿 */
 for(let i=0;i<5;i++){const a=Math.PI/10+i*2*Math.PI/5,x=Math.cos(a)*.95,z=Math.sin(a)*.95;
  cyl(.22,.22,.032,WHITE,x,1.06,z,ck,32);cyl(.16,.16,.012,0xeaf3fb,x,1.078,z,ck,32)}
@@ -1024,12 +1145,30 @@ const flames=[-.18,0,.18].map(x=>{
 setFlames=v=>flames.forEach(f=>f.visible=v);
 dimCake();
 /* 墙面与空间装饰 */
-function paper(base,stripe){return tex(1024,640,(g,w,h)=>{let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
- g.fillStyle=base;g.fillRect(0,0,w,h);for(let x=0;x<w;x+=64){g.fillStyle=stripe;g.fillRect(x,0,30,h);g.fillStyle='#ffffff70';g.fillRect(x+38,0,2,h);g.fillRect(x+54,0,2,h)}
- for(let r=0;r<6;r++)for(let i=0;i<9;i++){const x=i*128+(r%2)*64+15,y=r*88+40;g.fillStyle='#ffffffb0';if((r+i)%3){[[0,0,9],[11,3,7],[-11,3,7]].forEach(a=>{g.beginPath();g.arc(x+a[0],y+a[1],a[2],0,7);g.fill()})}else{g.fillStyle='#f6b58288';text(g,'✦',x,y+8,22,'#f6b582aa')}}
- for(let i=0;i<22000;i++){g.fillStyle=rnd()>.5?'#ffffff30':'#4a729818';g.fillRect(rnd()*w,rnd()*h,1+rnd()*2,1+rnd()*3)}
- const top=h*(1-1.1/5);g.fillStyle='#f6f1e8';g.fillRect(0,top,w,h-top);for(let x=10;x<w;x+=102){g.strokeStyle='#d8cdbb';g.lineWidth=4;g.strokeRect(x,top+18,82,h-top-34);g.strokeStyle='#ffffff';g.lineWidth=3;g.strokeRect(x+5,top+23,72,h-top-44)}
- const q=g.createLinearGradient(0,0,0,h);q.addColorStop(0,'#ffffff33');q.addColorStop(1,'#35597d1f');g.fillStyle=q;g.fillRect(0,0,w,h)})}
+function paper(base,stripe){return tex(2048,1280,(g,w,h)=>{let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+ g.fillStyle=base;g.fillRect(0,0,w,h);
+ /* 纸张织纹：极淡的交叉纤维，横向密纹 + 纵向细纹 */
+ for(let y=0;y<h;y+=4){g.fillStyle='rgba(255,255,255,.045)';g.fillRect(0,y,w,1)}
+ for(let x=0;x<w;x+=5){g.fillStyle='rgba(74,114,152,.035)';g.fillRect(x,0,1,h)}
+ for(let x=0;x<w;x+=128){g.fillStyle=stripe;g.fillRect(x,0,60,h);g.fillStyle='#ffffff70';g.fillRect(x+76,0,4,h);g.fillRect(x+108,0,4,h)}
+ for(let r=0;r<6;r++)for(let i=0;i<9;i++){const x=i*256+(r%2)*128+30,y=r*176+80;g.fillStyle='#ffffffb0';if((r+i)%3){[[0,0,18],[22,6,14],[-22,6,14]].forEach(a=>{g.beginPath();g.arc(x+a[0],y+a[1],a[2],0,7);g.fill()})}else{g.fillStyle='#f6b58288';text(g,'✦',x,y+16,44,'#f6b582aa')}}
+ for(let i=0;i<88000;i++){g.fillStyle=rnd()>.5?'#ffffff30':'#4a729818';g.fillRect(rnd()*w,rnd()*h,1+rnd()*4,1+rnd()*6)}
+ /* 护墙板：凹陷立体感 = 上缘压线 + 面板内阴影 + 下投影 */
+ const top=h*(1-1.1/5);
+ g.fillStyle='#f6f1e8';g.fillRect(0,top,w,h-top);
+ g.fillStyle='rgba(90,70,50,.12)';g.fillRect(0,top-6,w,8);           /* 护墙板上缘投影 */
+ g.fillStyle='#ffffff';g.fillRect(0,top-2,w,3);                       /* 上缘压线高光 */
+ for(let x=20;x<w;x+=204){
+  g.fillStyle='rgba(90,70,50,.10)';g.fillRect(x,top+30,168,h-top-56); /* 凹槽阴影 */
+  g.strokeStyle='#d8cdbb';g.lineWidth=8;g.strokeRect(x,top+36,164,h-top-68);
+  g.strokeStyle='#ffffff';g.lineWidth=6;g.strokeRect(x+10,top+46,144,h-top-88);
+  g.fillStyle='rgba(255,255,255,.5)';g.fillRect(x+10,top+46,144,4);   /* 内上沿高光 */
+  g.fillStyle='rgba(90,70,50,.10)';g.fillRect(x+10,top+h-top-46,144,4);/* 内下沿投影 */
+ }
+ /* 墙角与墙脚加深：左右暗角 + 底部压暗 */
+ const q=g.createLinearGradient(0,0,0,h);q.addColorStop(0,'#ffffff33');q.addColorStop(.55,'#ffffff00');q.addColorStop(1,'#27466e2e');g.fillStyle=q;g.fillRect(0,0,w,h);
+ const cl=g.createLinearGradient(0,0,w,0);cl.addColorStop(0,'#27466e2e');cl.addColorStop(.08,'#27466e00');cl.addColorStop(.92,'#27466e00');cl.addColorStop(1,'#27466e2e');g.fillStyle=cl;g.fillRect(0,0,w,h)
+})}
 const wall=(t,x,y,z,ry)=>{const m=add(new T.PlaneGeometry(8,5),new T.MeshLambertMaterial({map:t.t}),x,y,z);m.rotation.y=ry;t.t.anisotropy=R.capabilities.getMaxAnisotropy()};
 wall(paper('#d3e9f8','#c4e0f4'),0,2.5,-3.98,0);wall(paper('#c1def4','#b2d4ef'),-3.98,2.5,0,Math.PI/2);
 function puff(x,y,z,s){const g=cloud(x,y,z,s*1.5);floaters.push(g)}
@@ -1394,6 +1533,8 @@ cv.onpointerup=e=>{pts.delete(e.pointerId);if(moved>9||pts.size)return;if(!$('#s
  const hit=ray.intersectObjects(S.children,true).find(h=>{for(let p=h.object;p;p=p.parent)if(!p.visible)return false;return true});let o=hit&&hit.object;while(o&&!o.userData.act)o=o.parent;if(o)acts[o.userData.act][1]()};
 cv.onwheel=e=>{e.preventDefault();zoom=Math.min(1.4,Math.max(.45,zoom+e.deltaY*.001))};
 screenOf=n=>{const v=new T.Vector3();(n==='cat'?ca:ck).getWorldPosition(v);v.y+=1;v.project(cam);return{x:(v.x+1)/2*stage.clientWidth,y:(1-v.y)/2*stage.clientHeight}};
+/* 供明信片投递动画用：信箱投信口的视口坐标（position:fixed 用） */
+window.__mailSlotScreen=()=>{const v=new T.Vector3();slot.getWorldPosition(v);v.project(cam);const q=stage.getBoundingClientRect();return{x:q.left+(v.x+1)/2*q.width,y:q.top+(1-v.y)/2*q.height}};
 R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-7,right:7,top:7,bottom:-7,near:1,far:26});sun.shadow.bias=-.0006;sun.shadow.camera.updateProjectionMatrix();S.traverse(o=>{if(o.isMesh&&!o.userData.ns&&!o.material.transparent){o.castShadow=true;o.receiveShadow=true}});
 let ENHtick=null;
 const winM=window.__win;
@@ -1447,6 +1588,89 @@ function ENH(){
 }
 
 try{ENH()}catch(e){console.warn("ENH",e)}
+
+/* ============ 落地氛围灯：开关 + 麦克风语音换色 ============ */
+const lampBtn=$('#lamp-btn'),lampTip=$('#lamp-tip');
+/* 低饱和柔和色板：名字 -> [灯光/灯泡色, 灯罩色] */
+const LAMP_COLORS={
+ '暖黄':[0xffc266,0xf0b56e],'黄':[0xffd24a,0xf0c45c],
+ '红':[0xf2705f,0xdc6b5d],'粉':[0xf57a9e,0xe07a96],'粉红':[0xf57a9e,0xe07a96],
+ '橙':[0xf59a52,0xdf8f4e],'橘':[0xf59a52,0xdf8f4e],
+ '绿':[0x5fc98a,0x58bd82],'青':[0x4fc2d1,0x4ab5c2],
+ '蓝':[0x5b9de8,0x5691d8],'紫':[0xa87de0,0x9c74d2],
+ '白':[0xf7f2e8,0xece5d8],'暖白':[0xffe4b8,0xf0d9a8]
+};
+const LAMP_KEYS=Object.keys(LAMP_COLORS);
+let lampOn=false,lampTarget=0,rec=null,recWanted=false,tipT=null,tipLines=[];
+function tipFlush(){
+ if(!lampTip)return;
+ const now=Date.now();
+ tipLines=tipLines.filter(x=>x.until>now);   /* 去掉过期行 */
+ if(tipLines.length){
+  lampTip.textContent=tipLines.map(x=>x.text).join('\n');lampTip.hidden=false;
+  clearTimeout(tipT);tipT=setTimeout(tipFlush,400);
+ }else{lampTip.hidden=true;clearTimeout(tipT);tipT=null}
+}
+/* 每条提示单独一行，互不覆盖；到期自动移除 */
+function lampTip_(msg,ms=3200,replace=false){
+ if(!lampTip)return;
+ const now=Date.now();
+ tipLines=replace?[]:tipLines.filter(x=>x.until>now&&x.text!==msg);
+ tipLines.push({text:msg,until:now+ms});
+ tipFlush();
+}
+function applyLampColor(name){
+ const c=LAMP_COLORS[name]||LAMP_COLORS['暖黄'];
+ lampLight.color.setHex(c[0]);shadeMat.color.setHex(c[1]);bulbMat.color.setHex(c[0]);lampGlow.material.color.setHex(c[0]);  /* 灯本体、灯光、光晕同步变色 */
+}
+function setLamp(on){
+ lampOn=on;lampTarget=on?0.5:0;
+ if(lampBtn){lampBtn.classList.toggle('on',on);lampBtn.textContent=on?'🛋️':'💡';lampBtn.title=on?'氛围灯：开（说一种颜色换色，点击关闭）':'氛围灯：关（点击开启）'}
+ if(on){applyLampColor('暖黄');startVoice();lampTip_('灯已打开 🛋️ 说颜色换色\n建议点右上角 🌇 把环境切到「夜晚」，光效更美',5200);}
+ else{stopVoice();bulbMat.color.setHex(0x6b6459);lampTip_('氛围灯已关闭');}
+}
+/* 点击房间里的落地灯：手动循环换色（语音不可用时也能玩） */
+function lampManual(){
+ if(!lampOn){setLamp(true);return}
+ const i=(LAMP_KEYS.indexOf(lampCurrent)+1)%LAMP_KEYS.length;lampCurrent=LAMP_KEYS[i];applyLampColor(lampCurrent);
+ lampTip_('灯光换成「'+lampCurrent+'」',3200,true);
+}
+let lampCurrent='暖黄';
+/* 从一句话里找出颜色词（支持中文颜色 + 常见英文） */
+function pickColor(text){
+ const t=String(text||'').toLowerCase();
+ const en={red:'红',pink:'粉',orange:'橙',yellow:'黄',green:'绿',cyan:'青',blue:'蓝',purple:'紫',white:'白',violet:'紫',gold:'黄'};
+ const sortedKeys=LAMP_KEYS.slice().sort((a,b)=>b.length-a.length);for(const k of sortedKeys)if(t.indexOf(k)>=0)return k; /* 长词优先：粉红/暖白 先于 粉/白 */
+ for(const e in en)if(t.indexOf(e)>=0)return en[e];
+ return null;
+}
+function startVoice(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){lampTip_('这个浏览器不支持语音识别，用 Chrome/Edge 或手机浏览器打开',5200);return}
+ try{
+  if(rec)try{rec.abort()}catch(e){}
+  rec=new SR();rec.lang='zh-CN';rec.continuous=true;rec.interimResults=false;rec.maxAlternatives=1;
+  recWanted=true;
+  rec.onresult=e=>{
+   let said='';for(let i=e.resultIndex;i<e.results.length;i++)said+=e.results[i][0].transcript;
+   const c=pickColor(said);
+   if(c){lampCurrent=c;applyLampColor(c);lampTip_('听到「'+c+'」· 灯光已换色',2200,true);}
+  };
+  rec.onerror=e=>{
+   if(e.error==='not-allowed'||e.error==='service-not-allowed'){recWanted=false;lampTip_('麦克风权限被拒绝，请在浏览器设置里允许',5200);}
+   else if(e.error==='no-speech'){/* 静音忽略 */}
+   else lampTip_('语音识别出错（'+e.error+'）',4200);
+  };
+  rec.onend=()=>{if(recWanted&&lampOn)try{rec.start()}catch(e){}};
+  rec.start();
+ }catch(e){lampTip_('无法启动麦克风',4200)}
+}
+function stopVoice(){recWanted=false;if(rec){try{rec.onend=null;rec.stop()}catch(e){}rec=null}}
+window.lampManual=lampManual;
+if(lampBtn)lampBtn.onclick=()=>setLamp(!lampOn);
+/* 每帧把灯光亮度平滑推到目标值，避免开关突兀 */
+ENHtick=(function(prev){return function(d,t){if(prev)prev(d,t);if(Math.abs(lampLight.intensity-lampTarget)>.01)lampLight.intensity+=(lampTarget-lampLight.intensity)*Math.min(1,d*4.5);else lampLight.intensity=lampTarget;if(lampGlow)lampGlow.material.opacity=lampLight.intensity*.7}}(ENHtick));
+
 const clock=new T.Clock(),still=matchMedia('(prefers-reduced-motion: reduce)').matches;let time=0;
 (function loop(){requestAnimationFrame(loop);const d=Math.min(clock.getDelta(),.05);time+=d;
  if(!still){floaters.forEach((f,i)=>f.position.y+=Math.sin(time*1.2+i)*.0012);head.rotation.z=Math.sin(time*.8)*.07;if(balloonBunch){balloonBunch.rotation.z=Math.sin(time*.72)*.045;balloonBunch.rotation.x=Math.sin(time*.53+.7)*.03}}
