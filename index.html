@@ -226,6 +226,7 @@ const SUPABASE_URL = 'https://crjipxqvlpbbpjfckhke.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_5dAutYJdTgjzlRZ31LNeRA_XaW015SW';
 const sbConfigured = SUPABASE_URL.indexOf('PASTE_') !== 0 && SUPABASE_KEY.indexOf('PASTE_') !== 0;
 const sb = (sbConfigured && window.supabase) ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+const CAP={notes:500,cards:500,sketches:500}; /* 各类内容最多显示条数，想更大就改这里 */
 
 /* ---------- 共享留言 ---------- */
 let db=null,notes=[],dbState='loading';
@@ -243,16 +244,16 @@ async function saveSketch(n){
   if(error) throw error;
   await loadFromSupabase();
  }
- else{sketches=localSketches([{...n,id:'s'+Date.now()},...sketches].slice(0,100));sketchState='local';changed()}
+ else{sketches=localSketches([{...n,id:'s'+Date.now()},...sketches].slice(0,CAP.sketches));sketchState='local';changed()}
 }
 function changed(){paintBoard();if(openName==='board')renderList();if(openName==='cards'&&renderCardsRef)renderCardsRef();if(openName==='sketch'&&renderSketchRef)renderSketchRef()}
 function useLocal(){db=null;dbState='local';notes=local();cards=localCards();cardsState='local';sketches=localSketches();sketchState='local';changed()}
 async function loadFromSupabase(){
  if(!sb) return false;
  const [{data:ns,error:e1},{data:cs,error:e2},{data:ss,error:e3}]=await Promise.all([
-  sb.from('notes').select('*').order('at',{ascending:false}).limit(50),
-  sb.from('cards').select('*').order('at',{ascending:false}).limit(100),
-  sb.from('sketches').select('*').order('at',{ascending:false}).limit(100)
+  sb.from('notes').select('*').order('at',{ascending:false}).limit(CAP.notes),
+  sb.from('cards').select('*').order('at',{ascending:false}).limit(CAP.cards),
+  sb.from('sketches').select('*').order('at',{ascending:false}).limit(CAP.sketches)
  ]);
  if(e1||e2||e3) throw e1||e2||e3;
  notes=ns||[];cards=cs||[];sketches=ss||[];
@@ -277,7 +278,7 @@ async function saveCard(n){
   if(error) throw error;
   await loadFromSupabase();
  }
- else{cards=localCards([{...n,id:'c'+Date.now()},...cards].slice(0,100));cardsState='local';changed()}
+ else{cards=localCards([{...n,id:'c'+Date.now()},...cards].slice(0,CAP.cards));cardsState='local';changed()}
 }
 async function saveNote(n,id){
  if(sb){
@@ -286,11 +287,19 @@ async function saveNote(n,id){
   if(error) throw error;
   await loadFromSupabase();
  }
- else{let a=local();a=id?a.map(x=>x.id===id?{...x,...n}:x):[{...n,id:'l'+Date.now()},...a];notes=local(a.slice(0,50));changed()}
+ else{let a=local();a=id?a.map(x=>x.id===id?{...x,...n}:x):[{...n,id:'l'+Date.now()},...a];notes=local(a.slice(0,CAP.notes));changed()}
 }
 async function removeNote(id){
- if(sb){const {error}=await sb.from('notes').delete().eq('id',id);if(error) throw error;await loadFromSupabase()}
+ if(sb){const {error}=await sb.from('notes').delete().eq('id',id).eq('uid',myId);if(error) throw error;await loadFromSupabase()}
  else{notes=local(local().filter(x=>x.id!==id));changed()}
+}
+async function removeCard(id){
+ if(sb){const {error}=await sb.from('cards').delete().eq('id',id).eq('uid',myId);if(error) throw error;await loadFromSupabase()}
+ else{cards=localCards(cards.filter(x=>x.id!==id));cardsState='local';changed()}
+}
+async function removeSketch(id){
+ if(sb){const {error}=await sb.from('sketches').delete().eq('id',id).eq('uid',myId);if(error) throw error;await loadFromSupabase()}
+ else{sketches=localSketches(sketches.filter(x=>x.id!==id));sketchState='local';changed()}
 }
 const failMsg='没有保存成功。你可能只有查看权限，或网络不稳定。';
 
@@ -319,7 +328,7 @@ function typewriter(old){
  const send=btn(old&&old.id?'保存修改':'撕下纸片，折成纸飞机',async()=>{
   const text=t.value.trim();if(!text)return toast('先写一句祝福吧');
   send.disabled=true;
-  const data={text,name:n.value.trim(),at:old&&old.id?Number(old.at)||Date.now():Date.now()};
+  const data={text,name:n.value.trim(),uid:myId,at:old&&old.id?Number(old.at)||Date.now():Date.now()};
   try{
    const p=saveNote(data,old&&old.id);
    if(!(old&&old.id)){closeSheet();flyPlane();draft='';paintPaper()}
@@ -331,12 +340,12 @@ function typewriter(old){
 }
 function renderList(){
  const box=$('#list');if(!box)return;
- const status={loading:'正在读取留言…',shared:'大家共享的留言墙 · 显示最新 '+notes.length+' / 50 条',local:'当前是本机预览，留言只保存在这台设备',error:'暂时读不到共享留言，请稍后重新打开页面'}[dbState];
+ const status={loading:'正在读取留言…',shared:'大家共享的留言墙 · 显示最新 '+notes.length+' / '+CAP.notes+' 条',local:'当前是本机预览，留言只保存在这台设备',error:'暂时读不到共享留言，请稍后重新打开页面'}[dbState];
  box.replaceChildren(el('small',{textContent:status}));
  if(!notes.length&&dbState!=='loading')box.append(el('p',{textContent:'墙上还空着，去打字机写第一条祝福吧。'}));
  for(const m of notes){
   const row=el('div',{className:'row'});
-  if(!sb){
+  if(!sb||m.uid===myId){
    let sure=false;
    const del=btn('删除',async()=>{if(!sure){sure=true;del.textContent='再点一次确认删除';return}try{await removeNote(m.id)}catch(e){toast(failMsg)}});
    row.append(btn('修改',()=>typewriter(m)),del);
@@ -406,8 +415,13 @@ function showCards(){
   if(!view.length){wrap.append(el('p',{textContent:scope==='mine'?'你还没有投过明信片，去写一张吧。':'信筒里还空着，投下第一张明信片吧。'}));return}
   if(idx>=view.length)idx=0;
   const card=view[idx],im=el('img',{src:card.img,style:'width:100%;max-width:520px;max-height:26vh;object-fit:contain;border-radius:10px;display:block;margin:6px auto;box-shadow:0 3px 14px #0002'});
-  wrap.append(im,el('p',{textContent:'“'+(card.text||'')+'”  — '+(card.name||'匿名粉丝')}),
-   el('div',{className:'row'},prev,el('span',{textContent:(idx+1)+' / '+view.length}),next));
+  const nav=el('div',{className:'row'},prev,el('span',{textContent:(idx+1)+' / '+view.length}),next);
+  if(card.uid===myId){
+   let sure=false;
+   const del=btn('删除我这张',async()=>{if(!sure){sure=true;del.textContent='再点一次确认删除';return}try{await removeCard(card.id);if(idx>=view.length-1)idx=Math.max(0,view.length-2)}catch(e){toast(failMsg)}});
+   nav.append(del);
+  }
+  wrap.append(im,el('p',{textContent:'“'+(card.text||'')+'”  — '+(card.name||'匿名粉丝')}),nav);
  }
  renderCardsRef=renderCards;openSheet('明信片',bar,wrap);renderCards();
 }
@@ -545,9 +559,10 @@ function sketch(){
   pno=el('span',{textContent:'1 / 1'});
  const book=el('div',{id:'sk-book'}),page=el('div',{id:'sk-page'}),im=el('img',{alt:'画本里的一页'}),meta=el('div',{id:'sk-meta'});
  page.append(im);book.append(page,meta);
- bookView.append(bar,book,el('div',{className:'row'},prev,pno,next));
+ const navRow=el('div',{className:'row'},prev,pno,next);
+ bookView.append(bar,book,navRow);
  function renderBook(){
-  view=(scope==='mine'?sketches.filter(x=>x.uid===myId):sketches.filter(x=>x.uid!==myId)).slice().sort((a,b)=>b.at-a.at);
+  view=(scope==='mine'?sketches.filter(x=>x.uid===myId):sketches).slice().sort((a,b)=>b.at-a.at);
   bAll.className=scope==='all'?'on':'';bMine.className=scope==='mine'?'on':'';
   bar.replaceChildren(bAll,bMine,el('small',{textContent:'画本 · 共 '+view.length+' 页'+(sketchState==='local'?'（本机保存）':'')}));
   if(!view.length){im.removeAttribute('src');im.style.display='none';meta.textContent=scope==='mine'?'你还没有贴过画，去「我来画」画一张吧':'画本还空着，来当第一个画画的人吧';pno.textContent='0 / 0';return}
@@ -556,6 +571,12 @@ function sketch(){
   const pg=view[idx];im.src=pg.img;
   meta.textContent='「'+(pg.name||'匿名粉丝')+'」 · '+(pg.uid===myId?'我画的':'别人留下的画');
   pno.textContent=(idx+1)+' / '+view.length;
+  let del=null;
+  if(pg.uid===myId){
+   let sure=false;
+   del=btn('删除这一页',async()=>{if(!sure){sure=true;del.textContent='再点一次确认删除';return}try{await removeSketch(pg.id);if(idx>=view.length-1)idx=Math.max(0,view.length-2)}catch(e){toast(failMsg)}});
+  }
+  navRow.replaceChildren(prev,pno,next,...(del?[del]:[]));
  }
  renderSketchRef=renderBook;
  /* 双页签 */
