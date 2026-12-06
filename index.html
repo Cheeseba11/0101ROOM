@@ -828,7 +828,7 @@ return{stand,sit,neck,front,hind,tail,head,eyes,bib,hat,tongue,whisk};
 
 /* ---------- 3D ---------- */
 function init3D(){
-const T=THREE,stage=$('#stage'),coarse=matchMedia('(pointer:coarse)').matches,R=new T.WebGLRenderer({antialias:!coarse,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,coarse?1.5:2));R.domElement.className='gl';stage.append(R.domElement);
+const T=THREE,stage=$('#stage'),R=new T.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.domElement.className='gl';stage.append(R.domElement);
 const S=new T.Scene(),cam=new T.PerspectiveCamera(35,1,.1,100);
 const hemi=new T.HemisphereLight(0xfff6ec,0xd9b99c,.5);S.add(hemi);const sun=new T.DirectionalLight(0xfff0de,.34);sun.position.set(5,9,7);S.add(sun);const wl=new T.PointLight(0xffb070,.55,9);wl.position.set(2.1,3,-2.6);S.add(wl);
 const mats={},M=c=>mats[c]||(mats[c]=new T.MeshLambertMaterial({color:c}));
